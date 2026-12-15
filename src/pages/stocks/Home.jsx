@@ -11,6 +11,7 @@ const Home = () => {
   const [searchResults,setSearchResults]= useState([])
   const [searched,toggleSearched] = useState(false)
   const[searchQuery,setSearchQuery]=useState("")
+  const [saveError, setSaveError] = useState("")
   const displayStocks = async ()=> {
     const response = await GetStocks()
     setStocks(response)
@@ -28,6 +29,7 @@ const Home = () => {
   }
 
   const saveStock=async (stock) =>{
+    setSaveError("")
     try {
       const symbol = stock.symbol
       const data =
@@ -42,7 +44,11 @@ const Home = () => {
     await displayStocks()
     toggleSearched(false)
     setSearchResults([])
-  } catch (error) { console.log ("error saving stock", error)}
+  } catch (error) {
+    console.log ("error saving stock", error)
+    setSaveError(error?.response?.data?.msg || "Could not save this stock. Please try again.")
+    await displayStocks()
+  }
 }
 
 const analysis = (stock) => {
@@ -70,6 +76,7 @@ return (
         <div className="sa-search">
 <Search value={searchQuery} onChange={handleChange} onSubmit={getSearchResults} />
         </div>
+        {saveError && <p className="sa-error" role="alert">{saveError}</p>}
       </div>
 
 {searched && (

@@ -1,0 +1,10 @@
+
+/* Error messages shown to the user */
+.sa-error {
+  color: #b42318;
+  background: #fef3f2;
+  border: 1px solid #fecdca;
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin: 8px 0;
+}
