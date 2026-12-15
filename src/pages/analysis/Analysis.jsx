@@ -24,6 +24,16 @@ const [fairValue10Cap,setFairValue10Cap] = useState(0)
 const [percentDifferent,setPercentDifferent] = useState(0)
 const [status,setStatus] = useState("fair")
 const[watchDecision, setWatchDecision] = useState("Watch")
+const [errorMsg, setErrorMsg] = useState("")
+
+// True when the saved stock has everything the 10-cap formula needs
+const hasData = (s) =>
+  !!s &&
+  Number(s.price) > 0 &&
+  Number(s.outstandingShares) > 0 &&
+  Number.isFinite(Number(s.operatingCashFlow)) &&
+  Number.isFinite(Number(s.capitalExpenditure)) &&
+  s.operatingCashFlow != null && s.capitalExpenditure != null
 
 const calculationStatus = (percentDifferent) => {
   if (percentDifferent>30) return "undervalued"
@@ -44,7 +54,7 @@ useEffect (()=>{
       displayStock()
     },[symbol])
 
-useEffect(()=>{ if (!stock) return
+useEffect(()=>{ if (!hasData(stock)) return
   const ownerEarnings = Number(stock.operatingCashFlow) - Number(capexFactor) * Math.abs(Number(stock.capitalExpenditure))
 
   const fairValue10Cap = (ownerEarnings/Number(stock.outstandingShares)) * 10
@@ -61,11 +71,15 @@ useEffect(()=> {
   if (!user || !stock) return
 
   const load = async () => {
-    const list = await GetAnalysisByUser(user.id)
-    const exist = list.find((ticker)=> ticker.stockId === stock._id)
-    if (exist) {
-      setAnalysis(exist)
-      setCapexFactor(exist.capexFactor ?? 0.5)
+    try {
+      const list = await GetAnalysisByUser(user.id)
+      const exist = list.find((ticker)=> ticker.stockId === stock._id)
+      if (exist) {
+        setAnalysis(exist)
+        setCapexFactor(exist.capexFactor ?? 0.5)
+      }
+    } catch (error) {
+      console.log("Failed to load saved analysis", error)
     }
   }
   load()
@@ -73,19 +87,26 @@ useEffect(()=> {
 
 const addWatchlist = async () => {
   if (!stock) return
-  await CreateWatchlist({
-    stockId: stock._id,
-    decision: watchDecision
-  })
-  navigate ("/watchlist")
+  setErrorMsg("")
+  try {
+    await CreateWatchlist({
+      stockId: stock._id,
+      decision: watchDecision
+    })
+    navigate ("/watchlist")
+  } catch (error) {
+    setErrorMsg(error?.response?.data?.msg || "Could not add to watchlist")
+  }
 }
 
 const runAnalysis = async ()=> {
+  setErrorMsg("")
   try {if (!stock) return
 
     const factorNumber = Number(capexFactor)
 
-    if(isNaN(factorNumber)=== true) {
+    if(isNaN(factorNumber)=== true || factorNumber < 0) {
+      setErrorMsg("Capex factor must be a number of 0 or more")
       return
     }
     if (analysis) {
@@ -104,7 +125,8 @@ const runAnalysis = async ()=> {
       setCapexFactor(create.capexFactor)
     }
   } catch (error) {
-    console.log("Analysis Failed")
+    console.log("Analysis Failed", error)
+    setErrorMsg(error?.response?.data?.msg || "Analysis failed. Please try again.")
   }
   }
 
@@ -141,6 +163,12 @@ const runAnalysis = async ()=> {
         <p>Capital Expenditure: {Number(stock.capitalExpenditure).toLocaleString()} $</p>
         <p>Outstanding Shares: {Number(stock.outstandingShares).toLocaleString()} </p>
       </div>
+      {!hasData(stock) && (
+        <p className="sa-error" role="alert">
+          This stock is missing price, cash flow or share count data, so it can't be valued yet.
+        </p>
+      )}
+      {errorMsg && <p className="sa-error" role="alert">{errorMsg}</p>}
       <div className="analysis-card">
         <h3>Capex Factor</h3>
         <input
@@ -149,7 +177,7 @@ const runAnalysis = async ()=> {
         value={capexFactor}
         onChange={(e) => setCapexFactor(e.target.value)}
         />
-        <button onClick={runAnalysis}>
+        <button onClick={runAnalysis} disabled={!hasData(stock)}>
           {analysis ? "Update Analysis" : "Run Analysis"}
 
         </button>

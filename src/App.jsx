@@ -23,8 +23,14 @@ const App = () => {
   }
 
   const checkToken = async () => {
-    const userData = await CheckSession()
-    setUser(userData)
+    try {
+      const userData = await CheckSession()
+      setUser(userData || null)
+    } catch (error) {
+      // The saved token is expired or invalid: sign the user out cleanly
+      setUser(null)
+      localStorage.clear()
+    }
   }
 
   useEffect(() => {
